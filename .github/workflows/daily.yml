@@ -1,0 +1,93 @@
+name: Daily forecast
+
+# The schedule. Each day at the issue time it refreshes the data, retrains on Mondays
+# (and whenever there's no registry yet), runs the daily batch job, and commits what
+# changed to the orphan `live` branch. From level 2, retraining only produces a candidate:
+# one that passes the promotion gate waits for a person to approve it with the promote
+# workflow (promote.yml). Only the very first champion is made without approval.
+#
+# What it keeps on `live`:
+#
+#   data/live/                           what the refresh fetched since the snapshot
+#   predictions/prediction_log.parquet   every forecast, and its actuals once scored
+#   reports/drift.html, performance.html the latest Evidently reports
+#   mlflow.db, mlartifacts/              runs, the registry and every candidate model
+#   approvals.csv                        every approved promotion (written by promote.yml)
+#
+# `main` never changes here: its snapshot stays fixed, so lessons and labs reproduce.
+# The daily commits also keep GitHub from turning the schedule off after 60 quiet days.
+#
+# Only the original repository runs it. In a copy made from the template, change the
+# repository name in the `if:` line below to your own to opt in.
+
+on:
+  schedule:
+    - cron: "0 18 * * *"  # 18:00 UTC: 13:00 US Eastern in winter, 14:00 in summer
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to push the live branch
+
+concurrency:
+  group: daily-forecast
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    if: github.repository == 'bradleyboehmke/grid-demand-forecasting'
+    runs-on: ubuntu-latest
+    env:
+      GRID_FORECAST_STATE: ${{ github.workspace }}/live  # the pipeline and the job keep their state in the live branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+          python-version: "3.13"
+      - name: Install from the lock
+        run: uv sync --frozen
+
+      - name: Check out the live branch, or start it
+        run: |
+          if git ls-remote --exit-code --heads origin live > /dev/null; then
+            git fetch --depth 1 origin live:refs/remotes/origin/live
+            git worktree add -B live live origin/live
+          else
+            git worktree add --orphan -b live live
+            printf '%s\n' 'gx/' > live/.gitignore
+            printf '%s\n' '# live' '' \
+              'Written by the daily forecast workflow (`.github/workflows/daily.yml` on `main`). Never edit by hand.' \
+              '' 'See the README on `main`, under Level 1, for what each file holds.' > live/README.md
+          fi
+          mkdir -p live/data/live
+          ln -sfn "$PWD/live/data/live" data/live  # where the refresh writes and the job reads
+
+      - name: Refresh demand and the weather forecast
+        run: uv run python -m grid_forecast.refresh
+
+      - name: Retrain on Mondays, or if there is no registry yet
+        shell: bash  # with pipefail, so a failed run still fails the step through tee
+        run: |
+          if [ ! -f live/mlflow.db ] || [ "$(date -u +%u)" = 1 ]; then
+            { echo '### Retraining'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            uv run python -m grid_forecast.pipeline --live --await-approval | tee -a "$GITHUB_STEP_SUMMARY"
+            { echo '```'; echo 'To approve a candidate awaiting approval: Actions > Promote a candidate > Run workflow.'; } \
+              >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Not Monday, and the registry exists: keeping the champion."
+          fi
+
+      - name: Forecast tomorrow, score yesterday, write the reports
+        run: uv run python -m grid_forecast.batch --live
+
+      - name: Commit to the live branch
+        working-directory: live
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Daily run for $(TZ=America/New_York date +%F)"
+          git push origin live

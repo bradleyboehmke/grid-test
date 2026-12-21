@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"   # same uv as the devcontainer, so the export matches
+          python-version: "3.13"
+      - name: Install from the lock
+        run: uv sync --frozen
+      - name: requirements.txt matches uv.lock
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt
+          git diff --exit-code requirements.txt
+      - name: Test
+        run: uv run pytest
+
+  container:
+    # Builds the Dockerfile and checks the container serves a forecast. Its champion is the
+    # level-0 model file, registered into a fresh state folder, so CI doesn't train a model.
+    runs-on: ubuntu-latest
+    env:
+      GRID_FORECAST_STATE: ${{ github.workspace }}/ci-state
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+          python-version: "3.13"
+      - name: Install from the lock
+        run: uv sync --frozen --no-dev
+      - name: Register the level-0 model as champion
+        run: |
+          uv run --no-dev python - <<'PY'
+          import mlflow
+          from grid_forecast import model, pipeline, registry
+          client = registry.connect(pipeline.state_dir())
+          with mlflow.start_run():
+              registry.promote(client, registry.register(model.load(model.MODEL_FILE)))
+          PY
+      - name: Build the image
+        run: docker build -t grid-forecast .
+      - name: Run it and request a forecast
+        run: |
+          docker run -d --name api -p 8000:8000 -v "$GRID_FORECAST_STATE:/state" grid-forecast
+          for _ in $(seq 60); do curl -sf localhost:8000/health && break; sleep 2; done
+          curl -sf -X POST localhost:8000/forecast -H 'content-type: application/json' \
+            -d '{"operator": "ERCOT", "target_day": "2026-11-30", "hour": 18}' | tee forecast.json
+          python3 -c 'import json; f = json.load(open("forecast.json")); assert f["model_forecast"] > 0, f'
+          curl -sf -o /dev/null localhost:8000/docs
+      - name: Container logs
+        if: always()
+        run: docker logs api || true

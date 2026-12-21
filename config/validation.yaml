@@ -1,0 +1,40 @@
+# Raw validation: which demand rows may reach training, and what stops the pipeline.
+#
+# Row rules decide about one hour of one operator. A row that breaks one is dropped
+# before features are built, so it never trains a model or feeds a lag. The same rules
+# run as Great Expectations checks, so Data Docs report how many rows each one caught.
+# Row rules never stop the pipeline.
+#
+# Batch rules decide about a whole batch: if one fails, the pipeline stops before training.
+
+row_rules:
+  # Demand must be reported and inside the operator's plausible range, in MW. The ranges
+  # sit well outside each operator's normal swing; they catch zeros, negatives and the
+  # values with an extra digit (NEVP reports about 68,000 MW on a few hours, ten times
+  # its usual peak).
+  plausible_demand:
+    ERCOT: {min: 25000, max: 100000}
+    PJM: {min: 50000, max: 180000}
+    PSCO: {min: 1500, max: 13000}
+    NEVP: {min: 1000, max: 12000}
+    CAISO: {min: 10000, max: 60000}
+    SRP: {min: 1000, max: 10000}
+
+  # Demand divided by the operator forecast must fall in this band, for the operators
+  # listed only. The rule treats the operator forecast as a sanity check on demand.
+  # That holds where the forecast is sound, so it is on for SRP alone: from spring 2026
+  # its demand and forecast disagree by 20-35%, and nobody can tell which is wrong, so
+  # those hours shouldn't train a model. It is off for PSCO on purpose: PSCO's forecast
+  # runs 20-29% low from spring 2026, so the rule would drop PSCO's good demand hours
+  # for its forecast's fault. Hours with no operator forecast aren't checked.
+  demand_to_operator_forecast:
+    SRP: {min: 0.7, max: 1.3}
+
+batch_rules:
+  # Hour numbers as EIA numbers them: 1-24, 23 or 25 on daylight saving days.
+  hour: {min: 1, max: 25}
+  # Weather forecast ranges. Open-Meteo reports cloud cover of -1 and 101 on a few dozen
+  # hours, so cloud cover only has to be in range on this share of hours.
+  temperature_2m: {min: -40, max: 130}     # °F
+  relative_humidity_2m: {min: 0, max: 100}  # %
+  cloud_cover: {min: 0, max: 100, mostly: 0.99}

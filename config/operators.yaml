@@ -1,0 +1,42 @@
+# The six operators the system forecasts, and why each is here.
+# eia_code: the operator's code in EIA-930's "Balancing Authority" column.
+# in_gate: whether the operator counts in the promotion gate.
+# weather_point: one city at the operator's load center, a deliberate simplification
+#   (crudest for PJM, which spans 13 states). See the README's weather-point check.
+operators:
+  - name: ERCOT
+    eia_code: ERCO
+    timezone: America/Chicago
+    in_gate: true
+    reason: "Strong operator forecast, about 2% MAPE over the snapshot. Shows how good an operator forecast can be, and that the model may not beat it."
+    weather_point: {city: Dallas-Fort Worth, latitude: 32.78, longitude: -96.80}
+  - name: PJM
+    eia_code: PJM
+    timezone: America/New_York
+    in_gate: true
+    reason: "Strong operator forecast (about 3.5% MAPE) and the largest operator. It spans many states, so one weather point fits it worst."
+    weather_point: {city: Philadelphia, latitude: 39.95, longitude: -75.17}
+  - name: PSCO
+    eia_code: PSCO
+    timezone: America/Denver
+    in_gate: true
+    reason: "Its operator forecast drifted: off by 4 to 10% through 2025, then running 20 to 29% low from spring 2026. A simple model may beat it, and it is a real drift example."
+    weather_point: {city: Denver, latitude: 39.74, longitude: -104.99}
+  - name: NEVP
+    eia_code: NEVP
+    timezone: America/Los_Angeles
+    in_gate: true
+    reason: "Middling operator forecast (about 8% MAPE, worse in late 2026) that runs low, a desert summer peak, and some zero-demand hours for validation to catch."
+    weather_point: {city: Las Vegas, latitude: 36.17, longitude: -115.14}
+  - name: CAISO
+    eia_code: CISO
+    timezone: America/Los_Angeles
+    in_gate: true
+    reason: "Middling operator forecast (about 8% MAPE, rising each year), with solar shaping its daytime demand."
+    weather_point: {city: Sacramento, latitude: 38.58, longitude: -121.49}
+  - name: SRP
+    eia_code: SRP
+    timezone: America/Phoenix   # no daylight saving time
+    in_gate: false
+    reason: "Demand and operator forecast agree until March 2026, then disagree by 20-35% in some months, and nobody can tell which is wrong. Forecast and monitored, but kept out of the promotion gate."
+    weather_point: {city: Phoenix, latitude: 33.45, longitude: -112.07}

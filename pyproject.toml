@@ -1,0 +1,45 @@
+[project]
+name = "grid-forecast"
+version = "0.1.0"
+description = "Day-ahead hourly electricity demand forecasts for six U.S. grid operators: the reference system for the Designing ML Systems path and BANA 7075."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13,<3.14"
+# Pins from the stack research (ds-ai-field-guide docs/research/reference-system-stack.md):
+# they resolve against free Colab's preinstalled packages on Python 3.13, so Colab and the
+# devcontainer install identical versions. Pin exactly; change them together.
+dependencies = [
+    "great-expectations==1.25.0",
+    "mlflow==3.18.1",            # caps cryptography below 51, so Colab drops 51.0.0 to 50.0.2
+    "evidently==0.7.23",
+    "fastapi==0.166.0",
+    "uvicorn[standard]==0.56.0",
+    "streamlit==1.68.0",
+    "lightgbm==4.7.0",
+    "shap==0.54.1",
+    "pandas==2.2.3",             # = Colab; google-colab itself pins it
+    "numpy==2.4.6",              # = Colab
+    "scikit-learn==1.6.1",       # = Colab
+    "scipy==1.16.3",             # = Colab
+    "plotly==5.24.1",            # = Colab; Evidently needs <6
+    "pyarrow==23.0.1",           # = Colab
+    "pydantic==2.14.4",          # = Colab
+    "pyyaml==6.0.5",            # config files
+    "requests==2.34.2",          # fetching EIA-930 and Open-Meteo
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "nbclient>=0.11.0",
+    "nbformat>=5.11.1",
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

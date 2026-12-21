@@ -1,0 +1,14 @@
+# The level-0 model: one LightGBM model across all six operators, with fixed settings.
+# Nothing here is tuned; labs change these values and see what moves.
+params:
+  objective: regression   # squared error on demand in MW
+  num_leaves: 31
+  learning_rate: 0.05
+  min_data_in_leaf: 20
+  num_threads: 2          # free Colab has two cores
+  seed: 7075
+  deterministic: true
+  verbose: -1
+num_boost_round: 500
+# The holdout is the snapshot's last six weeks, the same window the promotion gate scores.
+holdout_days: 42

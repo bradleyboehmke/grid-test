@@ -1,0 +1,18 @@
+# The review queue: which operator target days wait for a person to accept or override them.
+# Until a person decides, the model forecast is served.
+#
+# For each operator's target day that isn't scored yet, the difference is the mean, over
+# the day's target hours, of |model forecast - operator forecast| as a percent of the model
+# forecast. The model forecast is the scale because it is never zero; the operator
+# forecast sometimes is (PSCO and NEVP report a few zero or near-zero hours), and a
+# zero there shows up as a 100% difference rather than a division by zero.
+#
+# A day whose difference is above threshold waits in the queue for a person to accept the
+# model forecast or override it with the operator forecast.
+#
+# 15 queues about a quarter of operator-days over the snapshot's last six weeks: never ERCOT
+# or PJM, whose operator forecasts are strong; a few CAISO and NEVP days and a third of
+# SRP's, where model and operator disagree; and every PSCO day, because PSCO's operator
+# forecast has run 20-29% low since spring 2026. Accepting those is the right call, and
+# the queue shows a person why it still asks.
+threshold: 15

@@ -1,0 +1,11 @@
+# Monitoring: what the daily job's reports look at.
+#
+# Each daily run writes two Evidently reports to reports/ in the pipeline's state folder:
+#   - drift.html compares the model's inputs over the last window_days target days with
+#     a fixed reference: the snapshot's holdout (holdout_days in model.yaml), the weeks the
+#     first champion was judged on. It stays fixed when retraining on live data moves the
+#     gate's window. Weather and lagged demand are compared; calendar features aren't,
+#     because they change by design.
+#   - performance.html scores the forecasts of the last window_days target days that
+#     have actuals: the model forecast, the served forecast and both yardsticks.
+window_days: 14

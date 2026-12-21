@@ -1,0 +1,18 @@
+# The promotion gate: when a candidate replaces the champion.
+#
+# The gate scores both models on the holdout, the most recent holdout_days target days
+# (six weeks, set in model.yaml), counting only gated operators (in_gate: true in
+# operators.yaml). A candidate passes when:
+#   1. its MAPE, averaged over the gated operators, is lower than the champion's, and
+#   2. no gated operator's MAPE is more than max_worse_relative worse than the champion's.
+#      0.10 means 10% worse: a champion at 3.0% lets the candidate reach 3.3%, not more.
+# The limit is relative so that it treats operators fairly: ERCOT's model forecast sits
+# near 3% and PSCO's near 6%, so a fixed number of percentage points would be loose for
+# one and tight for the other.
+#
+# The naive and operator forecasts are reported beside the gate's scores as yardsticks.
+# They never decide a promotion.
+#
+# At level 1 a candidate that passes becomes champion straight away. The first candidate,
+# with no champion to beat, becomes champion. Level 2 adds a person's approval.
+max_worse_relative: 0.10

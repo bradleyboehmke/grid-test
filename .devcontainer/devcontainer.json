@@ -1,0 +1,38 @@
+{
+  "name": "grid-demand-forecasting",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "containerEnv": {
+    "UV_PROJECT_ENVIRONMENT": "/home/vscode/.venv",
+    "MLFLOW_DISABLE_TELEMETRY": "true",
+    "DO_NOT_TRACK": "true",
+    "MLFLOW_DISABLE_AGENT_HINT": "1"
+  },
+  "postCreateCommand": "python -m pip install --user uv==0.11.32 && python -m uv sync --frozen",
+  "forwardPorts": [
+    5000,
+    8000,
+    8501
+  ],
+  "portsAttributes": {
+    "5000": {
+      "label": "MLflow"
+    },
+    "8000": {
+      "label": "FastAPI"
+    },
+    "8501": {
+      "label": "Streamlit"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/home/vscode/.venv/bin/python"
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-toolsai.jupyter"
+      ]
+    }
+  }
+}

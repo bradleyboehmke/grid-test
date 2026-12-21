@@ -1,0 +1,6 @@
+# Streamlit settings for `streamlit run app/streamlit_app.py`, read from the repository root.
+[server]
+headless = true  # don't ask for an email or open a browser; in a Codespace, port 8501 is forwarded
+
+[browser]
+gatherUsageStats = false  # no telemetry, as with MLflow and Great Expectations

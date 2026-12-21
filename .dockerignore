@@ -1,0 +1,10 @@
+# Only pyproject.toml, uv.lock, README.md, LICENSE, src/, config/ and data/snapshot/ go in the image.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+!config/
+!data/snapshot/
+**/__pycache__

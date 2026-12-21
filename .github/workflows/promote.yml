@@ -1,0 +1,62 @@
+name: Promote a candidate
+
+# Level 2's approved promotion. The daily workflow retrains on Mondays and leaves a
+# candidate that passes the promotion gate waiting; nothing moves `champion` on its own.
+# A person reads the run (the daily workflow's summary, or the MLflow UI on a clone of
+# `live`), then runs this workflow by hand with the candidate's version:
+#
+#   Actions > Promote a candidate > Run workflow, or
+#   gh workflow run promote.yml -f version=7
+#
+# It moves the `champion` alias in the live branch's registry, adds a row to
+# approvals.csv (version, the one it replaced, who approved it, when) and pushes `live`.
+# A version that failed the gate is refused. Approving an earlier version rolls back.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Registry version to make champion (it must have passed the promotion gate)"
+        required: true
+        type: string
+
+permissions:
+  contents: write  # to push the live branch
+
+concurrency:
+  group: daily-forecast  # shared with the daily workflow, so the two never push live at once
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.repository == 'bradleyboehmke/grid-demand-forecasting'
+    runs-on: ubuntu-latest
+    env:
+      GRID_FORECAST_STATE: ${{ github.workspace }}/live
+      VERSION: ${{ inputs.version }}
+      APPROVER: ${{ github.actor }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+          python-version: "3.13"
+      - name: Install from the lock
+        run: uv sync --frozen
+
+      - name: Check out the live branch
+        run: |
+          git fetch --depth 1 origin live:refs/remotes/origin/live
+          git worktree add -B live live origin/live
+
+      - name: Make the approved version champion
+        run: uv run python -m grid_forecast.promote "$VERSION" --approver "$APPROVER" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Commit to the live branch
+        working-directory: live
+        run: |
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Promote version $VERSION, approved by $APPROVER"
+          git push origin live

@@ -1,0 +1,21 @@
+# What Colab's install cell installs: only the direct dependencies, pinned as in pyproject.toml.
+# pip keeps any package Colab already has that satisfies them, rather than replacing Colab's
+# own versions with the lock's (docs/adr/0002). Codespaces and local installs use uv.lock.
+# tests/test_colab_requirements.py fails if this list and pyproject.toml disagree.
+great-expectations==1.25.0
+mlflow==3.18.1
+evidently==0.7.23
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+streamlit==1.68.0
+lightgbm==4.7.0
+shap==0.54.1
+pandas==2.2.3
+numpy==2.4.6
+scikit-learn==1.6.1
+scipy==1.16.3
+plotly==5.24.1
+pyarrow==23.0.1
+pydantic==2.14.4
+pyyaml==6.0.5
+requests==2.34.2
